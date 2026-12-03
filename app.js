@@ -172,16 +172,15 @@ function pickGroup({ groupId, items, max, store, picks, head, renderAnswer }) {
           draw();
         }
       }, h('span', { class: 'pick-mark' }, on ? '✓' : '+'), h('span', null, it.text)));
+      let focusable = null;
       if (on) {
         const ans = renderAnswer ? renderAnswer(it) : textArea(store, it.id);
         card.append(ans);
-        if (justAdded === it.id) {
-          const focusable = ans.matches('input,textarea') ? ans : ans.querySelector('input[type=text],textarea');
-          // iOS는 탭 이벤트 안에서 바로 focus해야 키보드가 올라온다.
-          if (focusable) focusable.focus();
-        }
+        if (justAdded === it.id) focusable = ans.matches('input,textarea') ? ans : ans.querySelector('input[type=text],textarea');
       }
       box.append(card);
+      // 화면에 붙인 뒤, 탭 이벤트 안에서 바로 focus해야 iOS에서 키보드가 올라온다.
+      if (focusable) focusable.focus();
     }
     justAdded = null;
   };
@@ -292,26 +291,22 @@ function render() {
   const list = steps(flow);
   if (stepIdx >= list.length) stepIdx = list.length - 1;
   const id = list[stepIdx];
-  const pct = Math.round((stepIdx / (list.length - 1)) * 100);
-  app.append(
-    h('header', { class: 'bar' },
-      h('button', { type: 'button', class: 'bar-back', onclick: () => (stepIdx > 0 ? go(flow, stepIdx - 1) : go(null)) }, '←'),
-      h('span', { class: 'bar-title' }, flow === 'recap' ? '2026 연말 회고' : '2027 비전보드'),
-      h('button', { type: 'button', class: 'bar-home', onclick: () => go(null) }, '홈')),
-    h('div', { class: 'progress' }, h('div', { class: 'progress-fill', style: `width:${pct}%` })),
-    renderStep(id)
-  );
+  app.append(h('div', { class: 'page' },
+    h('div', { class: 'page-header' },
+      h('button', { type: 'button', class: 'back-btn', onclick: () => (stepIdx > 0 ? go(flow, stepIdx - 1) : go(null)) }, stepIdx > 0 ? '← 이전' : '← 처음으로'),
+      h('span', { class: 'page-number' }, `${stepIdx + 1} / ${list.length}`)),
+    renderStep(id)));
 }
 
 function navButton(label, onClick, secondary) {
-  return h('div', { class: 'nav' }, h('button', { type: 'button', class: 'btn' + (secondary ? ' ghost' : ''), onclick: onClick }, label));
+  return h('button', { type: 'button', class: secondary ? 'ghost-btn' : 'next-btn', onclick: onClick }, label);
 }
 
 function sectionHead(no, title, emoji, desc) {
-  return h('div', { class: 'sec-head' },
+  return h('div', null,
     h('p', { class: 'kicker' }, no),
-    h('h2', { class: 'sec-title' }, title, ' ', emoji || ''),
-    desc ? h('p', { class: 'sec-desc' }, desc) : null);
+    h('h2', { class: 'page-title' }, title, emoji ? ' ' + emoji : ''),
+    h('p', { class: 'page-desc' }, desc || ''));
 }
 
 function renderStep(id) {
@@ -339,23 +334,17 @@ function renderHome() {
     if (!state.name.trim()) { toast('이름을 먼저 적어주세요'); $('#name').focus(); return; }
     go(f, state.resume[f] || 0);
   };
-  return h('div', { class: 'home' },
+  return h('div', { class: 'landing-content' },
     h('p', { class: 'kicker' }, '2026 YEAR IN REVIEW'),
-    h('h1', { class: 'home-title' }, '나의 스물아홉을', h('br'), '향하여'),
-    h('p', { class: 'home-tag' }, RECAP.tagline),
-    h('label', { class: 'name-field' },
+    h('p', { class: 'title' }, '나의 스물아홉을 향하여'),
+    h('p', { class: 'subtitle' }, RECAP.tagline),
+    h('div', { class: 'name-input-container' },
       h('input', { id: 'name', class: 'name-input', type: 'text', placeholder: '이름', maxlength: '12', value: state.name, oninput: (e) => { state.name = e.target.value; save(); } }),
-      h('span', null, '의 연말')),
+      h('p', { class: 'name-suffix' }, '님')),
     h('div', { class: 'menu' },
-      h('button', { type: 'button', class: 'menu-card', onclick: () => enter('recap') },
-        h('span', { class: 'menu-kicker' }, 'LOOK BACK · LET GO'),
-        h('span', { class: 'menu-title' }, '2026 연말 회고'),
-        h('span', { class: 'menu-desc' }, '지나온 나를 이해하기 · 섹션마다 골라 답하기')),
-      h('button', { type: 'button', class: 'menu-card dark', onclick: () => enter('vision') },
-        h('span', { class: 'menu-kicker' }, 'IMAGINE · CREATE'),
-        h('span', { class: 'menu-title' }, '2027 비전보드'),
-        h('span', { class: 'menu-desc' }, '미래의 나를 설계하기 · 사진 1~9장'))),
-    h('p', { class: 'home-note' }, '답변은 이 기기의 브라우저에만 저장돼요. 공유 카드에는 가벼운 답만 들어가요.'),
+      h('button', { type: 'button', class: 'start-btn', onclick: () => enter('recap') }, '2026 연말 회고'),
+      h('button', { type: 'button', class: 'start-btn light', onclick: () => enter('vision') }, '2027 비전보드')),
+    h('p', { class: 'home-note' }, '답변은 이 기기의 브라우저에만 저장돼요.', h('br'), '공유 카드에는 가벼운 답만 들어가요.'),
     h('button', {
       type: 'button', class: 'link',
       onclick: () => {
@@ -389,7 +378,7 @@ function stepRecapIntro() {
     h('div', { class: 'toc-row' }, h('span', { class: 'toc-no' }, '10'), h('span', { class: 'toc-title' }, RECAP.letgo.title, ' ', RECAP.letgo.emoji)));
   return h('section', { class: 'step' },
     sectionHead('CONTENTS', RECAP.title, '', RECAP.subtitle),
-    h('p', { class: 'lead' }, '섹션마다 끌리는 질문을 1~2개만 골라 답하면 돼요. 사적인 섹션은 원하는 경우에만 켜세요.'),
+    h('p', { class: 'page-desc' }, '섹션마다 끌리는 질문을 1~2개만 골라 답하면 돼요. 사적인 섹션은 원하는 경우에만 켜세요.'),
     list,
     navButton('시작하기', () => next()));
 }
@@ -415,12 +404,13 @@ function stepRecapSection(sec) {
 
 function photoPicker({ current, onPick, label }) {
   const input = h('input', { type: 'file', accept: 'image/*', class: 'hidden' });
-  const box = h('div', { class: 'photo-pick' });
+  const photo = h('div', { class: 'polaroid-photo' });
+  const box = h('div', { class: 'polaroid-frame' }, photo, h('div', { class: 'polaroid-label' }));
   const draw = (src, busy) => {
-    box.textContent = '';
-    if (busy) box.append(h('span', { class: 'photo-busy' }, '사진 정리 중…'));
-    else if (src) box.append(h('img', { src, alt: '' }));
-    else box.append(h('span', null, label || '+ 사진 선택'));
+    photo.textContent = '';
+    photo.style.backgroundImage = src && !busy ? `url(${src})` : '';
+    photo.classList.toggle('has-image', !!src && !busy);
+    photo.append(h('span', { class: busy ? 'busy' : null }, busy ? '사진 정리 중…' : label || '+'));
   };
   input.addEventListener('change', async () => {
     const f = input.files && input.files[0];
@@ -493,7 +483,7 @@ function stepAreas() {
   draw();
   return h('section', { class: 'step' },
     sectionHead('STEP 1', '내가 원하는 삶 상상하기', '✨', VISION.tagline),
-    h('p', { class: 'lead' }, `2027년에 가장 중요한 영역을 중요한 순서대로 ${VISION.areaMin}~${VISION.areaMax}개 골라보세요. 고른 순서가 비전보드에서 차지하는 비중이 돼요.`),
+    h('p', { class: 'page-desc' }, `2027년에 가장 중요한 영역을 중요한 순서대로 ${VISION.areaMin}~${VISION.areaMax}개 골라보세요. 고른 순서가 비전보드에서 차지하는 비중이 돼요.`),
     grid,
     navButton('다음', () => next(() => {
       if (state.vision.areas.length < VISION.areaMin) { toast('영역을 하나 이상 골라주세요'); return false; }
@@ -530,7 +520,7 @@ function stepInterview() {
   const iv = VISION.interview;
   return h('section', { class: 'step' },
     sectionHead('STEP 3', '2027년 12월의 나 인터뷰', '🎙️', iv.desc),
-    h('p', { class: 'lead' }, '현실적인 가능성은 잠시 제쳐두세요. 이 답변은 카드에 들어가지 않고 나만 보는 기록으로 저장돼요.'),
+    h('p', { class: 'page-desc' }, '현실적인 가능성은 잠시 제쳐두세요. 이 답변은 카드에 들어가지 않고 나만 보는 기록으로 저장돼요.'),
     pickGroup({ groupId: 'interview', items: iv.q, max: iv.max, store: state.vision.a, picks: state.vision.picks, head: `${iv.max}개를 골라 답해보세요` }),
     navButton('다음', () => next()));
 }
@@ -605,26 +595,16 @@ function stepLetter() {
     navButton('비전보드 만들기', () => next()));
 }
 
-// ---------- 카드 그리기 ----------
-const C = { paper: '#eee6d8', ink: '#1f1c19', sub: '#6d645b', red: '#c4452c', mustard: '#e0a83c', sage: '#8a9b7a', blush: '#e9b6a6', sky: '#a7bfcf', note: '#fbf7ee', tape: 'rgba(233,218,172,0.8)' };
-const F = {
-  serif: (w, s) => `${w} ${s}px "Noto Serif KR", serif`,
-  sans: (w, s) => `${w} ${s}px Pretendard, "Apple SD Gothic Neo", sans-serif`,
-  hand: (s) => `${s}px "Nanum Pen Script", cursive`
-};
-const STICKERS = [[C.red, '#fff'], [C.ink, '#fff'], [C.mustard, C.ink], [C.sage, '#fff'], [C.blush, C.ink], [C.sky, C.ink]];
-const rad = (d) => (d * Math.PI) / 180;
-const rnd = (a, b) => a + Math.random() * (b - a);
+// ---------- 카드 그리기 (2025 버전 스타일: 흰 배경, 얇은 글씨, 폴라로이드) ----------
+const C = { bg: '#ffffff', ink: '#1a1a1a', sub: '#666666', mute: '#999999', line: '#e0e0e0', soft: '#fafafa', empty: '#f5f5f5' };
+const FONT = (w, s) => `${w} ${s}px Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif`;
 const px = (font) => parseInt(font.match(/(\d+)px/)[1], 10);
-
-const FIXED_TEXT = '안녕, 2026. 고마웠어. 온스물아홉을 향하여 한 해 뽑은 올해의 ○○ 20대의 끝자락에서 나의 미래를 구성하는 아홉 가지 요소 비전보드';
 
 async function ensureFonts(text) {
   if (!document.fonts) return;
-  const sample = text + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·→“”';
-  const specs = ['900 40px "Noto Serif KR"', '700 40px "Noto Serif KR"', '400 40px "Noto Serif KR"', '40px "Nanum Pen Script"', '700 40px Pretendard', '600 40px Pretendard'];
+  const sample = text + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·“”#';
   try {
-    await Promise.race([Promise.all(specs.map((s) => document.fonts.load(s, sample))), sleep(5000)]);
+    await Promise.race([Promise.all([200, 300, 400, 600].map((w) => document.fonts.load(FONT(w, 40), sample))), sleep(5000)]);
   } catch (e) { /* 폰트가 없어도 기본 글꼴로 그린다 */ }
 }
 
@@ -634,17 +614,9 @@ function newCanvas(w, hgt) {
   c.height = hgt;
   const ctx = c.getContext('2d');
   ctx.textBaseline = 'alphabetic';
-  return [c, ctx];
-}
-
-function paper(ctx, w, hgt) {
-  ctx.fillStyle = C.paper;
+  ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, w, hgt);
-  const n = (w * hgt) / 260;
-  for (let i = 0; i < n; i++) {
-    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(70,45,20,0.05)' : 'rgba(255,255,255,0.14)';
-    ctx.fillRect(Math.random() * w, Math.random() * hgt, 1 + Math.random() * 2, 1 + Math.random() * 2);
-  }
+  return [c, ctx];
 }
 
 function wrap(ctx, text, maxW) {
@@ -675,12 +647,16 @@ function clamp(ctx, lines, max, maxW) {
   return out;
 }
 
+function measureLines(ctx, str, font, maxW, maxLines) {
+  ctx.font = font;
+  return clamp(ctx, wrap(ctx, str, maxW), maxLines, maxW);
+}
+
 // 여러 줄 텍스트를 그리고 마지막 줄의 기준선 y를 돌려준다.
 function text(ctx, str, x, y, { font, color = C.ink, maxW, lh, maxLines = 99, align = 'left' }) {
-  ctx.font = font;
+  const lines = measureLines(ctx, str, font, maxW, maxLines);
   ctx.fillStyle = color;
   ctx.textAlign = align;
-  const lines = clamp(ctx, wrap(ctx, str, maxW), maxLines, maxW);
   lines.forEach((l, i) => ctx.fillText(l, x, y + i * lh));
   ctx.textAlign = 'left';
   return y + (lines.length - 1) * lh;
@@ -696,135 +672,74 @@ function spaced(ctx, str, x, y, sp, align = 'left') {
   return total;
 }
 
-function fitFont(ctx, str, weight, size, maxW) {
-  let s = size;
-  ctx.font = F.serif(weight, s);
-  while (s > 40 && ctx.measureText(str).width > maxW) { s -= 4; ctx.font = F.serif(weight, s); }
-  return s;
+function rule(ctx, cx, y, w) {
+  ctx.fillStyle = C.line;
+  ctx.fillRect(cx - w / 2, y, w, 2);
 }
 
-function masthead(ctx, w, { kicker, page, title, sub, size = 170, top = 110 }) {
-  const m = 70;
-  ctx.fillStyle = C.ink;
-  ctx.font = F.sans(700, 24);
-  spaced(ctx, kicker, m, top, 4);
-  if (page) spaced(ctx, page, w - m, top, 4, 'right');
-  ctx.fillRect(m, top + 22, w - 2 * m, 3);
-  const s = fitFont(ctx, title, 900, size, w - 2 * m);
-  let y = top + 22 + s * 0.98;
-  ctx.fillText(title, m - 4, y);
-  y += 64;
-  if (sub) {
-    ctx.fillStyle = C.sub;
-    text(ctx, sub, m, y, { font: F.serif(400, 40), color: C.sub, maxW: w - 2 * m, lh: 50, maxLines: 1 });
-    y += 36;
+// 상단 제목 영역. 구분선 아래 y를 돌려준다.
+function header(ctx, w, { kicker, title, sub, page }) {
+  ctx.fillStyle = C.mute;
+  ctx.font = FONT(400, 22);
+  spaced(ctx, kicker, w / 2, 140, 6, 'center');
+  if (page) {
+    ctx.font = FONT(300, 22);
+    spaced(ctx, page, w - 80, 70, 3, 'right');
   }
+  let size = 72;
+  ctx.font = FONT(300, size);
+  while (size > 40 && ctx.measureText(title).width > w - 160) { size -= 4; ctx.font = FONT(300, size); }
   ctx.fillStyle = C.ink;
-  ctx.fillRect(m, y, w - 2 * m, 1.5);
-  return y;
+  ctx.textAlign = 'center';
+  ctx.fillText(title, w / 2, 240);
+  ctx.textAlign = 'left';
+  let y = 240;
+  if (sub) {
+    y = text(ctx, sub, w / 2, 304, { font: FONT(300, 32), color: C.sub, maxW: w - 160, lh: 44, maxLines: 1, align: 'center' });
+  }
+  rule(ctx, w / 2, y + 56, 120);
+  return y + 58;
 }
 
 function footer(ctx, w, hgt, str) {
-  ctx.fillStyle = C.ink;
-  ctx.fillRect(70, hgt - 100, w - 140, 1.5);
-  ctx.font = F.sans(600, 22);
-  spaced(ctx, str, 70, hgt - 60, 2);
-  spaced(ctx, '2026 → 2027', w - 70, hgt - 60, 2, 'right');
+  ctx.fillStyle = C.mute;
+  ctx.font = FONT(300, 22);
+  spaced(ctx, str, w / 2, hgt - 80, 3, 'center');
 }
 
-function shadowOn(ctx) {
-  ctx.shadowColor = 'rgba(40,25,10,0.22)';
-  ctx.shadowBlur = 22;
-  ctx.shadowOffsetY = 8;
-}
-function shadowOff(ctx) {
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
+function softShadow(ctx, on) {
+  ctx.shadowColor = on ? 'rgba(0,0,0,0.10)' : 'transparent';
+  ctx.shadowBlur = on ? 16 : 0;
+  ctx.shadowOffsetY = on ? 4 : 0;
 }
 
-function tape(ctx, cx, cy, w, hgt, rot) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(rad(rot));
-  ctx.fillStyle = C.tape;
-  ctx.fillRect(-w / 2, -hgt / 2, w, hgt);
-  ctx.restore();
-}
-
-function sticker(ctx, str, x, y, { font = F.sans(700, 40), bg = C.ink, fg = '#fff', rot = 0, padX = 24, padY = 14 } = {}) {
-  ctx.save();
-  ctx.font = font;
-  const w = ctx.measureText(str).width + padX * 2;
-  const hgt = px(font) + padY * 2;
-  ctx.translate(x + w / 2, y + hgt / 2);
-  ctx.rotate(rad(rot));
-  shadowOn(ctx);
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = bg;
-  ctx.fillRect(-w / 2, -hgt / 2, w, hgt);
-  shadowOff(ctx);
-  ctx.fillStyle = fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(str, 0, 2);
-  ctx.restore();
-  return { w, h: hgt };
-}
-
-// 스티커를 줄바꿈하며 나열하고 아래쪽 y를 돌려준다.
-function stickerRow(ctx, words, x, y, maxW, { font = F.sans(700, 42), align = 'left' } = {}) {
+// #키워드를 가운데 정렬로 나열하고 마지막 줄 기준선 y를 돌려준다.
+function hashtags(ctx, words, cx, y, maxW, size = 40) {
   if (!words.length) return y;
-  ctx.font = font;
-  const gap = 22;
-  const sizes = words.map((w) => ctx.measureText(w).width + 48);
-  const rows = [[]];
-  let used = 0;
-  sizes.forEach((s, i) => {
-    if (used && used + s > maxW) { rows.push([]); used = 0; }
-    rows[rows.length - 1].push(i);
-    used += s + gap;
-  });
-  const hgt = px(font) + 28;
-  rows.forEach((row, r) => {
-    const rowW = row.reduce((a, i) => a + sizes[i] + gap, -gap);
-    let cx = align === 'center' ? x + (maxW - rowW) / 2 : x;
-    row.forEach((i) => {
-      const [bg, fg] = STICKERS[i % STICKERS.length];
-      sticker(ctx, words[i], cx, y + r * (hgt + 18), { font, bg, fg, rot: rnd(-3, 3) });
-      cx += sizes[i] + gap;
-    });
-  });
-  return y + rows.length * (hgt + 18) - 18;
+  return text(ctx, words.map((k) => '#' + k).join('   '), cx, y, { font: FONT(400, size), color: C.ink, maxW, lh: size * 1.5, maxLines: 2, align: 'center' });
 }
 
-// 종이 쪽지. x, y는 왼쪽 위 기준. 높이를 돌려준다.
-function note(ctx, str, x, y, w, { font = F.hand(52), lh = 60, rot = 0, bg = C.note, label, maxLines = 8, pad = 38 } = {}) {
-  ctx.save();
-  ctx.font = font;
-  const lines = clamp(ctx, wrap(ctx, str, w - pad * 2), maxLines, w - pad * 2);
-  const labelH = label ? 54 : 0;
-  const hgt = pad * 1.6 + labelH + lines.length * lh;
-  ctx.translate(x + w / 2, y + hgt / 2);
-  ctx.rotate(rad(rot));
-  shadowOn(ctx);
-  ctx.fillStyle = bg;
-  ctx.fillRect(-w / 2, -hgt / 2, w, hgt);
-  shadowOff(ctx);
-  let ty = -hgt / 2 + pad;
+// 연회색 상자 안의 글. x, y는 왼쪽 위. 높이를 돌려준다.
+function box(ctx, str, x, y, w, { label, size = 34, lh = 54, maxLines = 6, pad = 44, align = 'left' } = {}) {
+  const lines = measureLines(ctx, str, FONT(300, size), w - pad * 2, maxLines);
+  const labelH = label ? 56 : 0;
+  const hgt = pad * 2 + labelH + (lines.length - 1) * lh + size * 0.9;
+  ctx.fillStyle = C.soft;
+  ctx.fillRect(x, y, w, hgt);
+  ctx.strokeStyle = C.line;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, w - 2, hgt - 2);
+  const tx = align === 'center' ? x + w / 2 : x + pad;
   if (label) {
-    ctx.fillStyle = C.red;
-    ctx.font = F.sans(700, 24);
-    spaced(ctx, label, -w / 2 + pad, ty + 22, 2);
-    ty += labelH;
+    ctx.fillStyle = C.mute;
+    ctx.font = FONT(400, 22);
+    spaced(ctx, label, tx, y + pad + 18, 3, align);
   }
-  ctx.font = font;
+  ctx.font = FONT(300, size);
   ctx.fillStyle = C.ink;
+  ctx.textAlign = align;
+  lines.forEach((l, i) => ctx.fillText(l, tx, y + pad + labelH + size * 0.9 + i * lh));
   ctx.textAlign = 'left';
-  lines.forEach((l, i) => ctx.fillText(l, -w / 2 + pad, ty + (i + 0.78) * lh));
-  ctx.restore();
-  tape(ctx, x + w / 2, y + 2, 150, 40, rot + rnd(-6, 6));
   return hgt;
 }
 
@@ -836,20 +751,24 @@ function drawCover(ctx, img, x, y, w, hgt) {
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, hgt);
 }
 
-function framedPhoto(ctx, img, cx, cy, w, hgt, rot, { border = 14, tapes = true } = {}) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(rad(rot));
-  shadowOn(ctx);
-  ctx.fillStyle = '#fffdf8';
-  ctx.fillRect(-w / 2 - border, -hgt / 2 - border, w + border * 2, hgt + border * 2);
-  shadowOff(ctx);
-  drawCover(ctx, img, -w / 2, -hgt / 2, w, hgt);
-  if (tapes) {
-    tape(ctx, -w / 2 + 20, -hgt / 2 - 4, 110, 34, -35);
-    tape(ctx, w / 2 - 20, -hgt / 2 - 4, 110, 34, 35);
+// 폴라로이드 액자. x, y, w, hgt는 액자 바깥 크기.
+function polaroid(ctx, img, x, y, w, hgt, caption) {
+  const side = Math.max(10, Math.round(w * 0.04));
+  const bottom = Math.max(side * 3, caption ? 64 : 0);
+  softShadow(ctx, true);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, w, hgt);
+  softShadow(ctx, false);
+  ctx.fillStyle = C.empty;
+  ctx.fillRect(x + side, y + side, w - side * 2, hgt - side - bottom);
+  if (img) drawCover(ctx, img, x + side, y + side, w - side * 2, hgt - side - bottom);
+  if (caption) {
+    ctx.fillStyle = C.sub;
+    ctx.font = FONT(300, Math.min(26, bottom * 0.4));
+    ctx.textAlign = 'center';
+    ctx.fillText(caption, x + w / 2, y + hgt - bottom / 2 + 9, w - side * 2);
+    ctx.textAlign = 'left';
   }
-  ctx.restore();
 }
 
 function hasText(v) {
@@ -860,7 +779,7 @@ function hasText(v) {
 const W = 1080;
 const H = 1920;
 
-// 척도·선택형 답을 모아 하단 미터로 그린다. 위쪽 y를 돌려준다.
+// 척도·선택형 답을 모아 하단에 그린다. 위쪽 y를 돌려준다.
 function meters(ctx, bottom) {
   const a = state.recap.a;
   const rows = [];
@@ -871,52 +790,45 @@ function meters(ctx, bottom) {
     }
   }
   if (!rows.length) return bottom;
-  const rowH = 74;
-  const top = bottom - rows.length * rowH - 70;
-  ctx.fillStyle = C.ink;
-  ctx.font = F.sans(800, 24);
-  spaced(ctx, 'MY 2026 METER', 70, top + 24, 4);
-  ctx.fillRect(70, top + 44, 940, 1.5);
+  const rowH = 72;
+  const top = bottom - rows.length * rowH - 60;
+  ctx.fillStyle = C.mute;
+  ctx.font = FONT(400, 22);
+  spaced(ctx, 'MY 2026 METER', W / 2, top, 6, 'center');
   rows.forEach(({ q, v }, i) => {
-    const y = top + 70 + i * rowH + 44;
+    const y = top + 70 + i * rowH;
     ctx.fillStyle = C.ink;
-    ctx.font = F.sans(600, 32);
-    ctx.textAlign = 'left';
-    ctx.fillText(q.short || q.text, 70, y, 560);
+    ctx.font = FONT(300, 30);
+    ctx.fillText(q.short || q.text, 120, y, 520);
     if (typeof v === 'number') {
       for (let d = 0; d < 5; d++) {
         ctx.beginPath();
-        ctx.arc(780 + d * 52, y - 11, 17, 0, Math.PI * 2);
-        if (d < v) { ctx.fillStyle = C.red; ctx.fill(); } else { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.stroke(); }
+        ctx.arc(760 + d * 50, y - 10, 13, 0, Math.PI * 2);
+        if (d < v) { ctx.fillStyle = C.ink; ctx.fill(); } else { ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke(); }
       }
     } else {
-      ctx.font = F.serif(900, 40);
-      ctx.fillStyle = C.red;
+      ctx.font = FONT(400, 32);
       ctx.textAlign = 'right';
-      ctx.fillText(v, 1010, y);
+      ctx.fillText(v, 960, y);
       ctx.textAlign = 'left';
     }
   });
-  return top;
+  return top - 40;
 }
 
 function cardSummary(page) {
   const [c, ctx] = newCanvas(W, H);
   const a = state.recap.a;
-  paper(ctx, W, H);
-  let y = masthead(ctx, W, { kicker: 'YEAR IN REVIEW · VOL.2026', page, title: 'MY 2026', sub: `${state.name}의 한 해, 스물아홉을 향하여` });
-  y += 130;
-  ctx.fillStyle = C.red;
-  ctx.font = F.serif(900, 150);
-  ctx.fillText('“', 56, y + 30);
-  y = text(ctx, a.q1 || '', 120, y, { font: F.serif(700, 64), maxW: 880, lh: 90, maxLines: 4 });
-  y += 80;
-  y = stickerRow(ctx, (a.q2 || []).map((k) => '#' + k), 70, y, 940, { font: F.sans(700, 46) });
+  let y = header(ctx, W, { kicker: '2026 YEAR IN REVIEW', page, title: '나의 2026', sub: `${state.name}의 한 해, 스물아홉을 향하여` });
+  y += 140;
+  y = text(ctx, `“${a.q1 || ''}”`, W / 2, y, { font: FONT(300, 56), maxW: 880, lh: 80, maxLines: 4, align: 'center' });
+  y += 100;
+  y = hashtags(ctx, a.q2 || [], W / 2, y, 880, 40);
   y += 90;
-  const meterTop = meters(ctx, H - 150);
+  const meterTop = meters(ctx, H - 170);
   if (hasText(a.q3)) {
-    const lines = Math.max(2, Math.floor((meterTop - 90 - y - 130) / 72));
-    note(ctx, a.q3, 100, y, 880, { label: '올해 가장 행복했던 순간', rot: -1.5, font: F.hand(62), lh: 72, maxLines: lines });
+    const lines = Math.max(2, Math.floor((meterTop - y - 170) / 54));
+    box(ctx, a.q3, 90, y, 900, { label: '올해 가장 행복했던 순간', maxLines: lines });
   }
   footer(ctx, W, H, `${state.name} · 2026 연말 회고`);
   return c;
@@ -925,37 +837,28 @@ function cardSummary(page) {
 async function cardAwards(page) {
   const [c, ctx] = newCanvas(W, H);
   const a = state.recap.a;
-  paper(ctx, W, H);
-  let y = masthead(ctx, W, { kicker: 'THE 2026 AWARDS', page, title: '2026 AWARDS', sub: `${state.name}가 뽑은 올해의 ○○` });
+  let y = header(ctx, W, { kicker: 'THE 2026 AWARDS', page, title: '올해의 어워즈 🏆', sub: `${state.name}가 뽑은 올해의 OO` });
   const items = state.recap.awardPick.map((id) => RECAP.awards.items.find((i) => i.id === id)).filter(Boolean);
   const photoPicked = items.some((i) => i.type === 'photo') && photos.award;
-  const limit = photoPicked ? H - 720 : H - 200;
-  y += 90;
-  let n = 0;
+  const limit = photoPicked ? H - 760 : H - 200;
+  y += 110;
   for (const it of items) {
     if (it.type === 'photo' || !hasText(a[it.id])) continue;
-    if (y > limit - 120) break;
-    n++;
-    ctx.fillStyle = C.red;
-    ctx.font = F.sans(800, 26);
-    spaced(ctx, 'NO.' + String(n).padStart(2, '0'), 70, y, 3);
-    ctx.fillStyle = C.sub;
-    ctx.font = F.sans(600, 30);
-    ctx.fillText(it.text, 200, y);
-    y = text(ctx, a[it.id], 70, y + 70, { font: F.serif(700, 50), maxW: 940, lh: 66, maxLines: 2 });
-    y += 40;
-    ctx.fillStyle = 'rgba(31,28,25,0.2)';
-    ctx.fillRect(70, y, 940, 1);
-    y += 64;
+    if (y > limit - 100) break;
+    ctx.fillStyle = C.mute;
+    ctx.font = FONT(300, 26);
+    ctx.textAlign = 'center';
+    ctx.fillText(it.text, W / 2, y);
+    y = text(ctx, a[it.id], W / 2, y + 62, { font: FONT(400, 42), maxW: 880, lh: 58, maxLines: 2, align: 'center' });
+    y += 50;
+    rule(ctx, W / 2, y, 60);
+    y += 70;
   }
   if (photoPicked) {
     const img = await loadImg(photos.award);
-    if (img) {
-      const ph = Math.min(560, H - 160 - Math.max(y, limit) - 40);
-      const cy = H - 150 - ph / 2 - 30;
-      framedPhoto(ctx, img, W / 2 + 40, cy, 720, ph, -2.5);
-      sticker(ctx, '올해의 사진 한 장', 90, cy - ph / 2 - 30, { bg: C.red, fg: '#fff', rot: -4, font: F.sans(700, 34) });
-    }
+    const ph = Math.min(640, H - 170 - Math.max(y, limit));
+    const pw = ph * 0.84;
+    polaroid(ctx, img, (W - pw) / 2, H - 170 - ph, pw, ph, '올해의 사진 한 장');
   }
   footer(ctx, W, H, `${state.name} · 2026 연말 회고`);
   return c;
@@ -964,27 +867,20 @@ async function cardAwards(page) {
 function cardThirty(page) {
   const [c, ctx] = newCanvas(W, H);
   const a = state.recap.a;
-  paper(ctx, W, H);
-  ctx.save();
-  ctx.font = F.serif(900, 760);
-  ctx.strokeStyle = 'rgba(196,69,44,0.22)';
-  ctx.lineWidth = 4;
-  ctx.textAlign = 'right';
-  ctx.strokeText('30', W + 40, H - 170);
-  ctx.restore();
-  let y = masthead(ctx, W, { kicker: 'AT THE END OF OUR TWENTIES', page, title: '29 → 30', sub: '20대의 끝자락에서' });
-  y += 90;
+  let y = header(ctx, W, { kicker: 'AT THE END OF OUR TWENTIES', page, title: '스물아홉, 그리고 서른', sub: '20대의 끝자락에서' });
+  y += 140;
   if (hasText(a.q57)) {
-    ctx.fillStyle = C.ink;
-    ctx.font = F.sans(700, 32);
-    ctx.fillText('나는 어떤 서른 살을 맞이하고 싶은가', 70, y);
-    y += 50;
-    y += note(ctx, a.q57, 80, y, 920, { font: F.hand(66), lh: 76, rot: -1.2, maxLines: hasText(a.q47) ? 7 : 12 });
-    y += 90;
+    ctx.fillStyle = C.mute;
+    ctx.font = FONT(300, 28);
+    ctx.textAlign = 'center';
+    ctx.fillText('나는 어떤 서른 살을 맞이하고 싶은가', W / 2, y);
+    ctx.textAlign = 'left';
+    y = text(ctx, a.q57, W / 2, y + 110, { font: FONT(300, 50), maxW: 860, lh: 76, maxLines: hasText(a.q47) ? 7 : 12, align: 'center' });
+    y += 120;
   }
   if (hasText(a.q47)) {
-    const room = H - 200 - y;
-    note(ctx, a.q47, 200, y, 800, { label: '나를 자주 행복하게 해준 것', font: F.hand(54), lh: 62, rot: 2.5, bg: '#f6e3d8', maxLines: Math.max(2, Math.floor((room - 140) / 62)) });
+    const lines = Math.max(2, Math.floor((H - 200 - y - 150) / 54));
+    box(ctx, a.q47, 90, y, 900, { label: '나를 자주 행복하게 해준 것', maxLines: lines, align: 'center' });
   }
   footer(ctx, W, H, `${state.name} · 2026 연말 회고`);
   return c;
@@ -992,33 +888,21 @@ function cardThirty(page) {
 
 function cardLetGo(page) {
   const [c, ctx] = newCanvas(W, H);
-  paper(ctx, W, H);
-  let y = masthead(ctx, W, { kicker: 'LET GO · 보내주기', page, title: 'LET GO', sub: '2027년으로 가져가지 않을 것들' });
-  y += 220;
+  let y = header(ctx, W, { kicker: 'LET GO', page, title: '보내주기 🍂', sub: '2027년으로 가져가지 않을 것들' });
   const items = state.recap.letgo.slice(0, 6);
-  const step = Math.min(300, (H - 520 - y) / Math.max(items.length, 1));
-  items.forEach((it, i) => {
-    const x = i % 2 ? 200 : 90;
-    const rot = rnd(-3, 3);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rad(rot));
-    ctx.font = F.serif(900, 92);
+  const step = Math.min(200, (H - 560 - y) / Math.max(items.length, 1));
+  y += Math.max(160, (H - 460 - y - step * (items.length - 1)) / 2);
+  ctx.font = FONT(300, 64);
+  for (const it of items) {
     ctx.fillStyle = C.ink;
-    const w = Math.min(ctx.measureText(it).width, 800);
-    ctx.fillText(it, 0, 0, 800);
-    ctx.strokeStyle = C.red;
-    ctx.lineWidth = 9;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-14, -30 + rnd(-6, 6));
-    ctx.lineTo(w + 14, -36 + rnd(-6, 6));
-    ctx.stroke();
-    ctx.restore();
+    ctx.textAlign = 'center';
+    ctx.fillText(it, W / 2, y, 860);
+    const w = Math.min(ctx.measureText(it).width, 860);
+    ctx.fillRect(W / 2 - w / 2 - 16, y - 22, w + 32, 3);
     y += step;
-  });
-  ctx.fillStyle = C.red;
-  ctx.font = F.hand(96);
+  }
+  ctx.fillStyle = C.sub;
+  ctx.font = FONT(300, 34);
   ctx.textAlign = 'center';
   ctx.fillText('안녕, 2026. 고마웠어.', W / 2, H - 230);
   ctx.textAlign = 'left';
@@ -1027,16 +911,16 @@ function cardLetGo(page) {
 }
 
 async function buildRecapCards() {
-  await ensureFonts(JSON.stringify([state, RECAP, VISION]) + FIXED_TEXT);
+  await ensureFonts(JSON.stringify([state, RECAP, VISION]) + '안녕, 2026. 고마웠어.');
   const a = state.recap.a;
   const builders = [['요약', cardSummary]];
   const awardsHaveContent = state.recap.awardPick.some((id) => (id === 'a06' ? photos.award : hasText(a[id])));
   if (awardsHaveContent) builders.push(['어워즈', cardAwards]);
-  if (hasText(a.q57) || hasText(a.q47)) builders.push(['스물아홉에서 서른으로', cardThirty]);
-  if (state.recap.letgo.length) builders.push(['LET GO', cardLetGo]);
+  if (hasText(a.q57) || hasText(a.q47)) builders.push(['스물아홉, 그리고 서른', cardThirty]);
+  if (state.recap.letgo.length) builders.push(['보내주기', cardLetGo]);
   const out = [];
   for (let i = 0; i < builders.length; i++) {
-    const page = `${String(i + 1).padStart(2, '0')} / ${String(builders.length).padStart(2, '0')}`;
+    const page = `${i + 1} / ${builders.length}`;
     const canvas = await builders[i][1](page);
     out.push({ title: builders[i][0], canvas, name: `2026-회고-${i + 1}.jpg` });
   }
@@ -1045,8 +929,8 @@ async function buildRecapCards() {
 
 // ----- 비전보드 카드 -----
 function collageSlots(n, x, y, w, hgt) {
-  const g = 26;
-  if (n === 1) return [[x, y, w, hgt]];
+  const g = 24;
+  if (n <= 1) return [[x, y, w, hgt]];
   const heroW = w * 0.6 - g / 2;
   const heroH = n <= 3 ? hgt : hgt * 0.58 - g / 2;
   const slots = [[x, y, heroW, heroH]];
@@ -1075,39 +959,35 @@ async function drawCollage(ctx, x, y, w, hgt) {
   const order = (p) => { const i = state.vision.areas.indexOf(p.area); return i < 0 ? 99 : i; };
   const list = photos.vision.map((p, i) => ({ ...p, i })).sort((p, q) => order(p) - order(q) || p.i - q.i);
   const imgs = await Promise.all(list.map((p) => loadImg(p.url)));
-  const slots = collageSlots(list.length, x, y, w, hgt);
-  slots.forEach(([sx, sy, sw, sh], i) => {
+  collageSlots(list.length, x, y, w, hgt).forEach(([sx, sy, sw, sh], i) => {
     if (!imgs[i]) return;
-    framedPhoto(ctx, imgs[i], sx + sw / 2, sy + sh / 2, sw - 24, sh - 24, rnd(-2.5, 2.5), { border: 12, tapes: i % 3 === 0 });
+    const area = VISION.areas.find((a) => a.id === list[i].area);
+    polaroid(ctx, imgs[i], sx, sy, sw, sh, i === 0 && area ? area.title : null);
   });
-  const hero = list[0] && VISION.areas.find((a) => a.id === list[0].area);
-  if (hero && slots[0]) sticker(ctx, `${hero.emoji} ${hero.title}`, slots[0][0] + 10, slots[0][1] + slots[0][3] - 70, { bg: C.red, fg: '#fff', rot: -4, font: F.sans(700, 30) });
 }
 
-function slogan(ctx, cx, y, maxW, size) {
+function keywords() {
+  return state.vision.a.m0 || [];
+}
+
+function sloganLine(ctx, cx, y, maxW, size) {
   const s = state.vision.a.m9;
   if (!hasText(s)) return;
-  text(ctx, s, cx, y, { font: F.hand(size), color: C.ink, maxW, lh: size * 1.1, maxLines: 2, align: 'center' });
+  text(ctx, `“${s}”`, cx, y, { font: FONT(300, size), color: C.ink, maxW, lh: size * 1.4, maxLines: 2, align: 'center' });
 }
 
 function areaLine() {
   return state.vision.areas.map((id) => VISION.areas.find((a) => a.id === id).title).join(' · ');
 }
 
-function keywords() {
-  return (state.vision.a.m0 || []).map((k) => '#' + k);
-}
-
 async function cardBoardStory() {
   const [c, ctx] = newCanvas(W, H);
-  paper(ctx, W, H);
-  const y = masthead(ctx, W, { kicker: 'IMAGINE THE LIFE YOU WANT TO LIVE', title: '2027', size: 200, sub: state.vision.title || `${state.name}의 비전보드` });
-  const kw = keywords();
-  const bottom = kw.length ? 1430 : 1540;
-  await drawCollage(ctx, 70, y + 50, 940, bottom - y - 50);
-  let ky = bottom + 40;
-  if (kw.length) ky = stickerRow(ctx, kw, 70, ky, 940, { font: F.sans(700, 42), align: 'center' }) + 40;
-  slogan(ctx, W / 2, Math.max(ky + 70, 1690), 940, 78);
+  const y = header(ctx, W, { kicker: 'IMAGINE THE LIFE YOU WANT TO LIVE', title: '2027 비전보드', sub: state.vision.title || `${state.name}의 비전보드` });
+  const bottom = 1450;
+  await drawCollage(ctx, 80, y + 70, 920, bottom - y - 70);
+  let ky = bottom + 110;
+  if (keywords().length) ky = hashtags(ctx, keywords(), W / 2, ky, 900, 38) + 110;
+  sloganLine(ctx, W / 2, ky, 900, 44);
   footer(ctx, W, H, areaLine());
   return c;
 }
@@ -1116,65 +996,60 @@ async function cardBoardLock() {
   const LW = 1170;
   const LH = 2532;
   const [c, ctx] = newCanvas(LW, LH);
-  paper(ctx, LW, LH);
-  // 위쪽 1/3은 잠금화면 시계 자리로 비워둔다.
-  ctx.fillStyle = C.ink;
-  ctx.font = F.sans(700, 26);
-  spaced(ctx, `2027 VISION BOARD${state.vision.title ? ' · ' + state.vision.title : ''}`, LW / 2, 1010, 4, 'center');
-  await drawCollage(ctx, 80, 1060, LW - 160, 930);
-  let y = 2050;
-  const kw = keywords();
-  if (kw.length) y = stickerRow(ctx, kw, 80, y, LW - 160, { font: F.sans(700, 40), align: 'center' }) + 40;
-  slogan(ctx, LW / 2, y + 70, LW - 200, 72);
+  // 위쪽은 잠금화면 시계 자리로 비워둔다.
+  ctx.fillStyle = C.mute;
+  ctx.font = FONT(400, 24);
+  spaced(ctx, `2027 VISION BOARD${state.vision.title ? ' · ' + state.vision.title : ''}`, LW / 2, 1010, 5, 'center');
+  await drawCollage(ctx, 90, 1060, LW - 180, 930);
+  let y = 2100;
+  if (keywords().length) y = hashtags(ctx, keywords(), LW / 2, y, LW - 200, 38) + 100;
+  sloganLine(ctx, LW / 2, y, LW - 220, 42);
   return c;
 }
 
 function cardMy() {
   const [c, ctx] = newCanvas(W, H);
   const a = state.vision.a;
-  paper(ctx, W, H);
-  let y = masthead(ctx, W, { kicker: 'NINE ELEMENTS OF MY FUTURE', title: 'MY 2027', sub: '나의 미래를 구성하는 아홉 가지 요소' });
-  y += 50;
-  const kw = keywords();
-  if (kw.length) y = stickerRow(ctx, kw, 70, y, 940, { font: F.sans(700, 38) }) + 50;
-  else y += 20;
+  let y = header(ctx, W, { kicker: 'NINE ELEMENTS OF MY FUTURE', title: 'MY 2027', sub: '나의 미래를 구성하는 아홉 가지 요소' });
+  y += 110;
+  if (keywords().length) y = hashtags(ctx, keywords(), W / 2, y, 900, 36) + 70;
   const cells = VISION.my.filter((m) => m.id !== 'm9');
-  const cw = 455;
-  const ch = Math.min(240, (1560 - y) / 4 - 22);
+  const cw = 445;
+  const gap = 30;
+  const ch = Math.min(230, (1580 - y) / 4 - gap);
   cells.forEach((m, i) => {
-    const cx = 70 + (i % 2) * (cw + 30);
-    const cy = y + Math.floor(i / 2) * (ch + 22);
-    ctx.fillStyle = i % 3 === 1 ? '#f6e3d8' : C.note;
+    const cx = 80 + (i % 2) * (cw + gap);
+    const cy = y + Math.floor(i / 2) * (ch + gap);
+    ctx.fillStyle = C.soft;
     ctx.fillRect(cx, cy, cw, ch);
-    ctx.fillStyle = C.red;
-    ctx.font = F.sans(800, 22);
-    spaced(ctx, m.label, cx + 26, cy + 44, 3);
-    ctx.fillStyle = C.sub;
-    ctx.font = F.sans(600, 21);
-    ctx.fillText(m.text, cx + 26, cy + 78, cw - 52);
-    text(ctx, hasText(a[m.id]) ? a[m.id] : '—', cx + 26, cy + 132, { font: F.serif(700, 38), maxW: cw - 52, lh: 50, maxLines: Math.max(1, Math.floor((ch - 110) / 50)) });
+    ctx.strokeStyle = C.line;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx + 1, cy + 1, cw - 2, ch - 2);
+    ctx.fillStyle = C.mute;
+    ctx.font = FONT(400, 20);
+    spaced(ctx, m.label, cx + 32, cy + 50, 4);
+    ctx.font = FONT(300, 21);
+    ctx.fillText(m.text, cx + 32, cy + 84, cw - 64);
+    text(ctx, hasText(a[m.id]) ? a[m.id] : '-', cx + 32, cy + 140, { font: FONT(400, 34), maxW: cw - 64, lh: 46, maxLines: Math.max(1, Math.floor((ch - 110) / 46)) });
   });
-  const by = y + 4 * (ch + 22) + 20;
-  const bh = H - 140 - by;
-  if (bh > 120) {
+  const by = y + 4 * (ch + gap) + 10;
+  const bh = H - 160 - by;
+  if (bh > 120 && hasText(a.m9)) {
     ctx.fillStyle = C.ink;
-    ctx.fillRect(70, by, 940, bh);
-    ctx.fillStyle = C.mustard;
-    ctx.font = F.sans(800, 22);
-    spaced(ctx, 'SLOGAN', 104, by + 50, 3);
-    const s = hasText(a.m9) ? a.m9 : '';
-    const size = 72;
-    ctx.font = F.hand(size);
-    const lines = clamp(ctx, wrap(ctx, s, 870), 2, 870);
-    const ty = by + 50 + (bh - 50) / 2 - ((lines.length - 1) * size * 1.05) / 2 + size * 0.35;
-    text(ctx, s, W / 2, ty, { font: F.hand(size), color: '#fff', maxW: 870, lh: size * 1.05, maxLines: 2, align: 'center' });
+    ctx.fillRect(80, by, 920, bh);
+    ctx.fillStyle = C.mute;
+    ctx.font = FONT(400, 20);
+    spaced(ctx, 'SLOGAN', W / 2, by + 56, 6, 'center');
+    const lines = measureLines(ctx, a.m9, FONT(300, 46), 820, 2);
+    const ty = by + 56 + (bh - 56) / 2 - ((lines.length - 1) * 62) / 2 + 14;
+    text(ctx, a.m9, W / 2, ty, { font: FONT(300, 46), color: '#ffffff', maxW: 820, lh: 62, maxLines: 2, align: 'center' });
   }
   footer(ctx, W, H, `${state.name} · 2027 비전보드`);
   return c;
 }
 
 async function buildVisionCards() {
-  await ensureFonts(JSON.stringify([state, RECAP, VISION]) + FIXED_TEXT);
+  await ensureFonts(JSON.stringify([state, VISION]));
   return [
     { title: '비전보드 · 스토리', canvas: await cardBoardStory(), name: '2027-비전보드-스토리.jpg' },
     { title: '비전보드 · 잠금화면', canvas: await cardBoardLock(), name: '2027-비전보드-잠금화면.jpg' },
@@ -1247,39 +1122,56 @@ function visionText() {
   return out.join('\n');
 }
 
-function resultView({ head, build, privateText, privateName, after }) {
-  const body = h('section', { class: 'step' }, head);
-  const list = h('div', { class: 'cards' }, h('p', { class: 'hint' }, '카드를 만드는 중이에요…'));
-  const saveAll = h('button', { type: 'button', class: 'btn', disabled: true }, '카드 전체 저장');
-  body.append(list, h('div', { class: 'nav stack' },
-    saveAll,
-    h('button', {
-      type: 'button', class: 'btn ghost',
-      onclick: () => saveFiles([{ blob: new Blob([privateText()], { type: 'text/plain;charset=utf-8' }), name: privateName }])
-    }, '나만 보는 기록 내려받기 (.txt)'),
-    after));
+function loadingOverlay(textA, textB) {
+  return h('div', { class: 'loading-page active' },
+    h('div', { class: 'loading-content' },
+      h('p', { class: 'loading-text' }, textA),
+      h('p', { class: 'loading-subtext' }, textB),
+      h('div', { class: 'polaroid-stack' }, [1, 2, 3, 4, 5].map((n) => h('div', { class: `polaroid-card card-${n}` })))));
+}
+
+function resultView({ head, build, privateText, privateName, after, loading }) {
+  const body = h('section', { class: 'result-page' }, head);
+  const slider = h('div', { class: 'result-slider' });
+  const scrollBy = (d) => slider.scrollBy({ left: d * slider.clientWidth * 0.85, behavior: 'smooth' });
+  const saveAll = h('button', { type: 'button', class: 'download-all-btn', disabled: true }, '전체 저장');
+  const overlay = loadingOverlay(...loading);
+  body.append(
+    h('div', { class: 'slider-container-wrapper' },
+      h('button', { type: 'button', class: 'slider-btn slide-prev', 'aria-label': '이전 카드', onclick: () => scrollBy(-1) }, '←'),
+      slider,
+      h('button', { type: 'button', class: 'slider-btn slide-next', 'aria-label': '다음 카드', onclick: () => scrollBy(1) }, '→')),
+    h('div', { class: 'result-actions' },
+      saveAll,
+      h('button', {
+        type: 'button', class: 'reset-btn',
+        onclick: () => saveFiles([{ blob: new Blob([privateText()], { type: 'text/plain;charset=utf-8' }), name: privateName }])
+      }, '나만 보는 기록 내려받기'),
+      after),
+    overlay);
 
   const token = {};
   resultView.token = token;
   (async () => {
+    const started = Date.now();
     let cards;
     try {
       cards = await build();
       for (const card of cards) card.blob = await canvasBlob(card.canvas);
     } catch (e) {
-      list.textContent = '';
-      list.append(h('p', { class: 'hint' }, '카드를 만들지 못했어요. 다시 시도해주세요.'));
+      overlay.remove();
+      slider.append(h('p', { class: 'result-desc' }, '카드를 만들지 못했어요. 다시 시도해주세요.'));
       return;
     }
+    await sleep(Math.max(0, 1200 - (Date.now() - started)));
     if (resultView.token !== token) return;
-    list.textContent = '';
+    overlay.remove();
     for (const card of cards) {
       const url = URL.createObjectURL(card.blob);
-      list.append(h('figure', { class: 'card' },
+      slider.append(h('div', { class: 'result-item' },
+        h('h3', null, card.title),
         h('img', { src: url, alt: card.title }),
-        h('figcaption', null,
-          h('span', null, card.title),
-          h('button', { type: 'button', class: 'mini', onclick: () => saveFiles([card]) }, '저장'))));
+        h('button', { type: 'button', class: 'download-btn', onclick: () => saveFiles([card]) }, '저장')));
       card.canvas.width = card.canvas.height = 0;
     }
     saveAll.disabled = false;
@@ -1291,24 +1183,26 @@ function resultView({ head, build, privateText, privateName, after }) {
 function stepRecapResult() {
   return resultView({
     head: h('div', null,
-      sectionHead('DONE', '2026 회고 완성', '🎉', '스토리에 올릴 카드가 준비됐어요.'),
-      h('p', { class: 'lead' }, '저장을 누르면 공유 창이 열려요. 사진에 저장하거나 인스타 스토리로 바로 보낼 수 있어요. 깊은 답변은 카드에 들어가지 않으니 기록 파일로 받아 보관하세요.')),
+      h('h2', { class: 'page-title center' }, '🎉 2026 회고 완성!'),
+      h('p', { class: 'result-desc' }, '저장을 누르면 공유 창이 열려요. 사진에 저장하거나 스토리로 바로 보낼 수 있어요.', h('br'), '깊은 답변은 카드에 들어가지 않으니 기록 파일로 받아 보관하세요.')),
+    loading: ['2026년을 정리하는 중입니다', '스물아홉을 향해 달려가는 중입니다'],
     build: buildRecapCards,
     privateText: recapText,
     privateName: `2026-회고-${state.name || '나'}.txt`,
-    after: h('button', { type: 'button', class: 'btn ghost', onclick: () => go('vision', 0) }, '2027 비전보드 만들러 가기 →')
+    after: h('button', { type: 'button', class: 'reset-btn', onclick: () => go('vision', 0) }, '2027 비전보드 만들러 가기 →')
   });
 }
 
 function stepVisionResult() {
   return resultView({
     head: h('div', null,
-      sectionHead('SHARE', '2027 비전보드 완성', '💫', '스토리용, 잠금화면용, MY 2027 카드가 준비됐어요.'),
-      h('p', { class: 'lead' }, '인터뷰와 타임캡슐 편지는 카드에 들어가지 않아요. 기록 파일로 받아 두었다가 2027년 연말 모임에서 열어보세요.')),
+      h('h2', { class: 'page-title center' }, '💫 2027 비전보드 완성!'),
+      h('p', { class: 'result-desc' }, '스토리용, 잠금화면용, MY 2027 카드가 준비됐어요.', h('br'), '인터뷰와 편지는 기록 파일로 받아 두었다가 내년 연말에 열어보세요.')),
+    loading: ['2027년을 그리는 중입니다', '미래의 나에게 가는 중입니다'],
     build: buildVisionCards,
     privateText: visionText,
     privateName: `2027-비전보드-${state.name || '나'}.txt`,
-    after: h('button', { type: 'button', class: 'btn ghost', onclick: () => go(null) }, '홈으로')
+    after: h('button', { type: 'button', class: 'reset-btn', onclick: () => go(null) }, '처음으로')
   });
 }
 
