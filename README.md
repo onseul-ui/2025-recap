@@ -1,2 +1,2 @@
-# 2025-recap
-2025 recap with claud
+# 2026-recap
+2026 recap with claud
